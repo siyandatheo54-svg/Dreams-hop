@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dream Hops</title>
+  <style>
+    body {
+      margin: 0;
+      background: linear-gradient(#1b1f3b, #3a2c5f);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: Arial, sans-serif;
+      color: #fff;
+    }
+    #ui {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    #shop {
+      position: absolute;
+      right: 10px;
+      top: 10px;
+      background: rgba(0,0,0,0.4);
+      padding: 10px;
+      border-radius: 8px;
+      width: 190px;
+      font-size: 12px;
+    }
+    canvas {
+      background: linear-gradient(#6b9cff, #1b1f3b);
+      border: 2px solid #fff;
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div>Hops: <span id="score">0</span></div>
+    <div>💎 Diamonds: <span id="diamonds">0</span></div>
+  </div>
+
+  <div id="shop">
+    <strong>🎵 Dream Music</strong>
+    <div id="songList"></div>
+  </div>
+
+  <canvas id="game" width="400" height="600"></canvas>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    let gravity = 0.5;
+    let hops = 0;
+    let diamonds = 0;
+    let gameOver = false;
+
+    let hopCounter = 0; // 4 hops = 1 diamond
+
+    const scoreEl = document.getElementById("score");
+    const diamondsEl = document.getElementById("diamonds");
+
+    // =============================
+    // SONGS WITH MOOD + LENGTH
+    // =============================
+    const songs = [
+      {
+        id: "sad",
+        name: "Falling Dreams",
+        mood: "sad",
+        length: 120,
+        owned: true,
+        src: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA="
+      },
+      {
+        id: "happy",
+        name: "Sky Hop",
+        mood: "happy",
+        length: 240,
+        owned: true,
+        src: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA="
+      }
+    ];
+
+    let currentAudio = null;
+    let currentSong = null;
+
+    function applyBackground(mood) {
+      if (mood === "sad") {
+        canvas.style.background = "linear-gradient(#2c2f4a, #0f1122)";
+      } else {
+        canvas.style.background = "linear-gradient(#7fd3ff, #3a7bd5)";
+      }
+    }
+
+    function playSong(song) {
+      if (currentAudio) currentAudio.pause();
+      currentSong = song;
+      currentAudio = new Audio(song.src);
+      currentAudio.loop = false; // whole song plays
+      currentAudio.play();
+      applyBackground(song.mood);
+    }
+
+    // =============================
+    // SHOP
+    // =============================
+    const songListEl = document.getElementById("songList");
+
+    function renderShop() {
+      songListEl.innerHTML = "";
+      songs.forEach(song => {
+        const btn = document.createElement("button");
+        btn.textContent = `▶ Play ${song.name}`;
+        btn.onclick = () => playSong(song);
+        songListEl.appendChild(btn);
+      });
+    }
+
+    renderShop();
+
+    // =============================
+    // PLAYER + CREATURES
+    // =============================
+    const player = { x: 200, y: 300, r: 15, vy: 0 };
+
+    const demonEgg = { stage: "egg", timer: 0 };
+    const animal = { stage: "baby" }; // baby → toddler → adult
+
+    // =============================
+    // PLATFORMS
+    // =============================
+    const platforms = [];
+    const pw = 60, ph = 10;
+
+    function createPlatform(y) {
+      return { x: Math.random() * (canvas.width - pw), y };
+    }
+
+    for (let i = 0; i < 7; i++) platforms.push(createPlatform(i * 90));
+
+    // =============================
+    // INPUT
+    // =============================
+    document.addEventListener("keydown", e => {
+      if (e.key === "ArrowLeft") player.x -= 20;
+      if (e.key === "ArrowRight") player.x += 20;
+    });
+
+    // =============================
+    // GAME LOOP
+    // =============================
+    function update() {
+      if (gameOver) return;
+
+      player.vy += gravity;
+      player.y += player.vy;
+
+      platforms.forEach(p => {
+        if (
+          player.vy > 0 &&
+          player.x > p.x &&
+          player.x < p.x + pw &&
+          player.y + player.r > p.y &&
+          player.y + player.r < p.y + ph
+        ) {
+          player.vy = -10;
+          hops++;
+          hopCounter++;
+          scoreEl.textContent = hops;
+
+          // 4 hops = 1 diamond
+          if (hopCounter >= 4) {
+            diamonds++;
+            hopCounter = 0;
+            diamondsEl.textContent = diamonds;
+          }
+
+          // demon egg hatches mid-game
+          demonEgg.timer++;
+          if (demonEgg.timer > 10) demonEgg.stage = "baby";
+
+          // animal growth
+          if (currentSong) {
+            if (currentSong.length > 180) animal.stage = "adult";
+            else animal.stage = "toddler";
+          }
+        }
+      });
+
+      if (player.y < canvas.height / 2) {
+        platforms.forEach(p => {
+          p.y += Math.abs(player.vy);
+          if (p.y > canvas.height) {
+            p.y = 0;
+            p.x = Math.random() * (canvas.width - pw);
+          }
+        });
+      }
+
+      if (player.y > canvas.height) gameOver = true;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Player
+      ctx.fillStyle = "#ffd700";
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Platforms
+      ctx.fillStyle = "#fff";
+      platforms.forEach(p => ctx.fillRect(p.x, p.y, pw, ph));
+
+      // Demon egg / baby
+      ctx.fillStyle = demonEgg.stage === "egg" ? "purple" : "red";
+      ctx.fillRect(20, 520, 20, 20);
+
+      // Animal stages
+      ctx.fillStyle = animal.stage === "adult" ? "green" : animal.stage === "toddler" ? "orange" : "blue";
+      ctx.fillRect(60, 520, 20, 20);
+
+      if (gameOver) ctx.fillText("Game Over", 160, 300);
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
